@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Свод строений</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css"
+    />
+    <style>
+      body {
+        max-width: 1100px;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        font: 16px system-ui;
+      }
+      input {
+        padding: 0.4rem;
+        margin-right: 1rem;
+      }
+      #error {
+        color: #b42318;
+        min-height: 1.5em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Свод строений по филиалу {{ branch }}</h1>
+    <label>С <input id="start_period" size="7" value="10.2026" /></label>
+    <label>По <input id="end_period" size="7" value="11.2026" /></label>
+    <p id="error" role="alert"></p>
+    <table id="buildings">
+      <thead>
+        <tr>
+          <th>Код</th>
+          <th>Адрес</th>
+          <th>Месяц</th>
+          <th>Активные аномалии</th>
+          <th>Подозрения</th>
+        </tr>
+      </thead>
+    </table>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+    <script>
+      $.fn.dataTable.ext.errMode = "none";
+      const table = $("#buildings")
+        .on("xhr.dt", function (event, settings, json, xhr) {
+          const message =
+            xhr.status === 400
+              ? "Проверьте порядок месяцев и формат ММ.ГГГГ."
+              : "Не удалось загрузить свод.";
+          $("#error").text(json ? "" : message);
+        })
+        .DataTable({
+          serverSide: true,
+          ordering: false,
+          searching: false,
+          ajax: {
+            url: "{% url 'rows' branch %}",
+            type: "POST",
+            headers: { "X-CSRFToken": "{{ csrf_token }}" },
+            data: function (params) {
+              params.start_period = $("#start_period").val();
+              params.end_period = $("#end_period").val();
+            },
+          },
+          columns: [
+            { data: "build_code", render: $.fn.dataTable.render.text() },
+            { data: "full_address", render: $.fn.dataTable.render.text() },
+            {
+              data: "d_day_id",
+              render: (date) => date.slice(5, 7) + "." + date.slice(0, 4),
+            },
+            { data: "anomalies" },
+            { data: "distrusts" },
+          ],
+          language: {
+            lengthMenu: "Строк на странице _MENU_",
+            info: "_START_-_END_ из _TOTAL_",
+            infoFiltered: " (всего _MAX_)",
+            infoEmpty: "Нет записей",
+            emptyTable: "За этот период данных нет",
+            loadingRecords: "Загрузка...",
+            paginate: { previous: "Назад", next: "Далее" },
+          },
+        });
+      $("#start_period, #end_period").on("change", function () {
+        table.ajax.reload(null, true);
+      });
+    </script>
+  </body>
+</html>
